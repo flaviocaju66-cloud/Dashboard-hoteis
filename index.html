@@ -203,12 +203,117 @@ function openHM(id,m){
   document.getElementById('modalBody').innerHTML=html;
   const md=document.getElementById('modal');md.classList.remove('hidden');md.classList.add('flex');
 }
+const nmLink=h=>`<a href="#" onclick="openRooms('${h.id}');return false" class="text-blue-600 underline hover:text-blue-800">${h.nome}</a>`;
+function openSel(){
+  const keys=Object.keys(COR);const S=ok.filter(h=>TF.sel.includes(h.id));
+  const tq={},td={};keys.forEach(k=>{tq[k]=S.reduce((a,h)=>a+h.tipos[k],0);td[k]=S.reduce((a,h)=>a+h.dp[k],0)});
+  const P=S.reduce((a,h)=>a+h.pessoas,0),Q=S.reduce((a,h)=>a+h.quartos,0),D=S.reduce((a,h)=>a+h.diarias,0);
+  const html=`<h2 class="text-lg font-bold mb-3">Composição dos hotéis selecionados no TF</h2><div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="bg-slate-800 text-white text-left"><th class="p-2">Hotel</th><th class="p-2 text-right">Pessoas</th>${keys.map(k=>`<th class="p-2 text-right">${k}<br><span class="font-normal text-xs">quartos · diárias</span></th>`).join('')}<th class="p-2 text-right">Quartos</th><th class="p-2 text-right">Diárias de pessoa</th></tr></thead><tbody>${S.map(h=>`<tr class="border-b"><td class="p-2 font-medium">${nmLink(h)}</td><td class="p-2 text-right">${fmt(h.pessoas)}</td>${keys.map(k=>`<td class="p-2 text-right">${h.tipos[k]} · ${fmt(h.dp[k])}</td>`).join('')}<td class="p-2 text-right font-semibold">${fmt(h.quartos)}</td><td class="p-2 text-right font-semibold">${fmt(h.diarias)}</td></tr>`).join('')}<tr class="font-bold bg-amber-50"><td class="p-2">Total</td><td class="p-2 text-right">${fmt(P)}</td>${keys.map(k=>`<td class="p-2 text-right">${tq[k]} · ${fmt(td[k])}</td>`).join('')}<td class="p-2 text-right">${fmt(Q)}</td><td class="p-2 text-right">${fmt(D)}</td></tr></tbody></table></div><p class="text-xs text-slate-500 mt-3">Cada célula mostra quartos · diárias de pessoa (1 pessoa × 1 noite). Clique no nome do hotel para ver o detalhe.</p><div class="text-right mt-4"><button onclick="closeRooms()" class="px-4 py-1.5 rounded bg-slate-800 text-white text-sm">Fechar</button></div>`;
+  document.getElementById('modalBody').innerHTML=html;
+  const m=document.getElementById('modal');m.classList.remove('hidden');m.classList.add('flex');
+}
+const TF={valor:1482600,teto:350,maxD:4236,indiv:false,sel:null};
+function melhorComb(){
+  const el=ok.filter(h=>!TF.indiv||h.valor/h.diarias<=TF.teto);const m=el.length;let best=null;
+  for(let mask=1;mask<(1<<m);mask++){
+    let v=0,d=0;
+    for(let i=0;i<m;i++)if(mask&(1<<i)){v+=el[i].valor;d+=el[i].diarias}
+    if(v>TF.valor+0.005||d>TF.maxD||v/d>TF.teto+0.005)continue;
+    if(!best||v>best.v)best={v,ids:el.filter((_,i)=>mask&(1<<i)).map(h=>h.id)};
+  }
+  return best?best.ids:[];
+}
+function tfToggle(id){const i=TF.sel.indexOf(id);if(i<0)TF.sel.push(id);else TF.sel.splice(i,1);render()}
+function tfSugerir(){TF.sel=melhorComb();render()}
+function tfView(){
+  if(TF.sel===null)TF.sel=melhorComb();
+  const keys=Object.keys(COR);
+  const S=ok.filter(h=>TF.sel.includes(h.id));
+  const V=S.reduce((a,h)=>a+h.valor,0),D=S.reduce((a,h)=>a+h.diarias,0),P=S.reduce((a,h)=>a+h.pessoas,0),Q=S.reduce((a,h)=>a+h.quartos,0);
+  const pm=D?V/D:0,saldo=TF.valor-V;
+  const okV=V<=TF.valor+0.005,okP=!D||pm<=TF.teto+0.005,okD=D<=TF.maxD;
+  const pct=(a,b)=>(b?a/b*100:0).toFixed(1).replace('.',',')+'%';
+  const badge=(c,t)=>`<span class="inline-block px-2 py-0.5 rounded text-xs font-semibold ${c}">${t}</span>`;
+  const G='bg-green-100 text-green-800',R='bg-red-100 text-red-800';
+  let html=`<h2 class="text-xl font-bold mb-1">Prestação de contas do Termo de Fomento</h2><p class="text-sm text-slate-500 mb-4">Hotéis que compõem o valor do TF, respeitando o valor do TF, o teto de preço médio da diária por pessoa e o máximo de diárias.</p>
+  <div class="bg-white rounded-xl shadow p-4 mb-4 flex flex-wrap items-end gap-4">
+    <label class="text-sm">Valor do TF (R$)<br><input type="number" step="0.01" value="${TF.valor}" onchange="TF.valor=+this.value;TF.sel=null;render()" class="border rounded px-2 py-1 w-44"></label>
+    <label class="text-sm">Teto da diária por pessoa (R$)<br><input type="number" step="0.01" value="${TF.teto}" onchange="TF.teto=+this.value;TF.sel=null;render()" class="border rounded px-2 py-1 w-32"></label>
+    <label class="text-sm">Máx. de diárias de pessoa<br><input type="number" step="1" value="${TF.maxD}" onchange="TF.maxD=+this.value;TF.sel=null;render()" class="border rounded px-2 py-1 w-32"></label>
+    <label class="text-sm flex items-center gap-2"><input type="checkbox" ${TF.indiv?'checked':''} onchange="TF.indiv=this.checked;TF.sel=null;render()"> Só hotéis com média individual ≤ teto</label>
+    <button onclick="tfSugerir()" class="px-4 py-1.5 rounded bg-slate-800 text-white text-sm">Sugerir melhor combinação</button>
+  </div>
+  <div class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4">
+    ${card('Valor do TF',brl(TF.valor),'teto de gasto · '+fmt(TF.maxD)+' diárias · diária até '+brl(TF.teto),lnkTF('tf'))}
+    ${card('Valor executado',brl(V),pct(V,TF.valor)+' do TF',badge(okV?G:R,okV?'dentro do TF':'acima do TF')+' '+lnkTF('valor'))}
+    ${card('Saldo do TF',brl(saldo),saldo>=0?'a executar':'excedido',lnkTF('saldo'))}
+    ${card('Preço médio da diária',brl(pm),'valor ÷ diárias · teto '+brl(TF.teto),badge(okP?G:R,okP?'dentro do teto':'acima do teto')+' '+lnkTF('preco'))}
+    ${card('Diárias de pessoa',fmt(D),'limite '+fmt(TF.maxD)+' · saldo '+fmt(TF.maxD-D),badge(okD?G:R,okD?'dentro do limite':'acima do limite')+' '+lnkTF('diarias'))}
+    ${card('Pessoas / Quartos',fmt(P)+' / '+fmt(Q),S.length+' hotel(is) selecionado(s)',lnkTF('pq'))}
+    ${card('Quartos: Single / Duplo / Triplo',sdtS(S),'duplo inclui duplo casal · total '+fmt(Q)+' quartos','<a href="#" onclick="openSel();return false" class="text-xs text-blue-600 underline hover:text-blue-800">Ver composição ▸</a>')}
+  </div>
+  <div class="bg-white rounded-xl shadow p-4 mb-4 overflow-x-auto"><h2 class="font-semibold mb-3">Hotéis disponíveis (marque para compor o TF)</h2><table class="w-full text-sm"><thead><tr class="text-left bg-slate-800 text-white"><th class="p-2"></th><th class="p-2">Hotel</th><th class="p-2 text-right">Pessoas</th><th class="p-2 text-right">Quartos (Single / Duplo / Triplo)</th><th class="p-2 text-right">Diárias</th><th class="p-2 text-right">Valor total</th><th class="p-2 text-right">Preço médio</th><th class="p-2">Situação</th></tr></thead><tbody>${ok.map(h=>{const p=h.valor/h.diarias,a=p<=TF.teto;return `<tr class="border-b ${TF.sel.includes(h.id)?'bg-amber-50':''}"><td class="p-2"><input type="checkbox" ${TF.sel.includes(h.id)?'checked':''} onchange="tfToggle('${h.id}')"></td><td class="p-2 font-medium">${nmLink(h)}</td><td class="p-2 text-right">${fl(h.id,'pessoas',fmt(h.pessoas))}</td><td class="p-2 text-right">${sdt(h)}</td><td class="p-2 text-right">${fl(h.id,'diarias',fmt(h.diarias))}</td><td class="p-2 text-right">${fl(h.id,'valor',brl(h.valor))}</td><td class="p-2 text-right font-semibold">${fl(h.id,'preco',brl(p))}</td><td class="p-2">${badge(a?G:R,a?'≤ teto':'acima do teto')}</td></tr>`}).join('')}</tbody></table>
+  <p class="text-xs text-slate-500 mt-2">O teto é aplicado ao preço médio ponderado do conjunto (valor total ÷ diárias). Hotéis acima do teto podem entrar se a média do conjunto continuar dentro dele. Para exigir o teto em cada hotel, marque a opção acima. O total de diárias do conjunto também não pode passar do máximo informado. Clique nos números para ver os detalhes.</p></div>
+  <div class="bg-white rounded-xl shadow p-4 overflow-x-auto"><h2 class="font-semibold mb-3">Prestação de contas</h2>`;
+  if(!S.length)html+=`<p class="text-sm text-slate-500">Nenhum hotel selecionado ou nenhuma combinação cabe no TF com esse teto.</p>`;
+  else html+=`<table class="w-full text-sm"><thead><tr class="text-left bg-slate-800 text-white"><th class="p-2">Hotel</th><th class="p-2 text-right">Pessoas</th><th class="p-2 text-right">Quartos</th><th class="p-2 text-right">Single / Duplo / Triplo</th>${keys.map(k=>`<th class="p-2 text-right">Diár. ${k}</th>`).join('')}<th class="p-2 text-right">Diárias</th><th class="p-2 text-right">Valor</th><th class="p-2 text-right">Preço médio</th><th class="p-2 text-right">% do TF</th></tr></thead><tbody>${S.map(h=>`<tr class="border-b"><td class="p-2 font-medium">${nmLink(h)}</td><td class="p-2 text-right">${fl(h.id,'pessoas',fmt(h.pessoas))}</td><td class="p-2 text-right"><a href="#" onclick="openRooms('${h.id}');return false" class="text-blue-600 underline hover:text-blue-800">${fmt(h.quartos)}</a></td><td class="p-2 text-right">${sdt(h)}</td>${keys.map(k=>`<td class="p-2 text-right">${fmt(h.dp[k])}</td>`).join('')}<td class="p-2 text-right">${fl(h.id,'diarias',fmt(h.diarias))}</td><td class="p-2 text-right">${fl(h.id,'valor',brl(h.valor))}</td><td class="p-2 text-right font-semibold">${fl(h.id,'preco',brl(h.valor/h.diarias))}</td><td class="p-2 text-right">${pct(h.valor,TF.valor)}</td></tr>`).join('')}
+  <tr class="font-bold bg-amber-50"><td class="p-2">Total executado<br><a href="#" onclick="openSel();return false" class="text-xs font-normal text-blue-600 underline hover:text-blue-800">Ver composição dos selecionados ▸</a></td><td class="p-2 text-right">${fmt(P)}</td><td class="p-2 text-right">${fmt(Q)}</td><td class="p-2 text-right">${sdtS(S)}</td>${keys.map(k=>`<td class="p-2 text-right">${fmt(S.reduce((a,h)=>a+h.dp[k],0))}</td>`).join('')}<td class="p-2 text-right">${fmt(D)}</td><td class="p-2 text-right">${brl(V)}</td><td class="p-2 text-right">${brl(pm)}</td><td class="p-2 text-right">${pct(V,TF.valor)}</td></tr>
+  <tr class="font-bold"><td class="p-2" colspan="${keys.length+4}">Valor do TF</td><td class="p-2 text-right"></td><td class="p-2 text-right">${brl(TF.valor)}</td><td class="p-2"></td><td class="p-2 text-right">100%</td></tr>
+  <tr class="font-bold ${saldo>=0?'text-green-700':'text-red-700'}"><td class="p-2" colspan="${keys.length+4}">Saldo</td><td class="p-2"></td><td class="p-2 text-right">${brl(saldo)}</td><td class="p-2"></td><td class="p-2 text-right">${pct(saldo,TF.valor)}</td></tr></tbody></table>`;
+  return html+'</div>';
+}
+const lnkTF=m=>`<a href="#" onclick="openTF('${m}');return false" class="text-xs text-blue-600 underline hover:text-blue-800">Ver composição ▸</a>`;
+const qSDT=h=>[h.tipos['Single / Duplo uso individual'],h.tipos['Duplo']+h.tipos['Duplo casal'],h.tipos['Triplo']];
+const sdt=h=>qSDT(h).join(' / ');
+const sdtS=S=>[0,1,2].map(i=>S.reduce((a,h)=>a+qSDT(h)[i],0)).join(' / ');
+const fl=(id,m,t)=>`<a href="#" onclick="openHM('${id}','${m}');return false" class="text-blue-600 underline hover:text-blue-800">${t}</a>`;
+function openTF(m){
+  const keys=Object.keys(COR);const S=ok.filter(h=>TF.sel.includes(h.id));
+  const V=S.reduce((a,h)=>a+h.valor,0),D=S.reduce((a,h)=>a+h.diarias,0),P=S.reduce((a,h)=>a+h.pessoas,0),Q=S.reduce((a,h)=>a+h.quartos,0);
+  const pct=(a,b)=>(b?a/b*100:0).toFixed(1).replace('.',',')+'%';
+  const dec=n=>n.toFixed(1).replace('.',',');
+  const pm=D?V/D:0;
+  let title,head,rows,foot,note='';
+  if(m==='tf'){
+    title='Regras do Termo de Fomento';head=['Item','Limite','Executado','Saldo'];
+    rows=[['Valor',brl(TF.valor),brl(V),brl(TF.valor-V)],['Diárias de pessoa',fmt(TF.maxD),fmt(D),fmt(TF.maxD-D)],['Preço médio da diária',brl(TF.teto),brl(pm),brl(TF.teto-pm)]];foot=null;
+    note='Os três limites precisam ser respeitados ao mesmo tempo.';
+  }else if(m==='valor'){
+    title='Valor executado por hotel';head=['Hotel','Valor','% do TF','Diárias','Preço médio'];
+    rows=S.map(h=>[nmLink(h),brl(h.valor),pct(h.valor,TF.valor),fmt(h.diarias),brl(h.valor/h.diarias)]);
+    foot=['Total',brl(V),pct(V,TF.valor),fmt(D),brl(pm)];
+  }else if(m==='saldo'){
+    title='Saldo do TF';head=['Item','Valor'];
+    rows=[['Valor do TF',brl(TF.valor)],...S.map(h=>['(−) '+h.nome,brl(h.valor)])];
+    foot=['Saldo',brl(TF.valor-V)];
+    note='Saldo de diárias: '+fmt(TF.maxD-D)+' de '+fmt(TF.maxD)+'.';
+  }else if(m==='preco'){
+    title='Preço médio da diária';head=['Hotel','Valor','Diárias','Preço médio','Diferença p/ teto'];
+    rows=S.map(h=>[nmLink(h),brl(h.valor),fmt(h.diarias),brl(h.valor/h.diarias),brl(h.valor/h.diarias-TF.teto)]);
+    foot=['Conjunto',brl(V),fmt(D),brl(pm),brl(pm-TF.teto)];
+    note='Preço médio = valor total ÷ diárias de pessoa. Teto: '+brl(TF.teto)+'.';
+  }else if(m==='diarias'){
+    title='Diárias de pessoa por hotel e tipo de quarto';head=['Hotel','Diárias','% do limite',...keys];
+    rows=S.map(h=>[nmLink(h),fmt(h.diarias),pct(h.diarias,TF.maxD),...keys.map(k=>fmt(h.dp[k]))]);
+    foot=['Total',fmt(D),pct(D,TF.maxD),...keys.map(k=>fmt(S.reduce((a,h)=>a+h.dp[k],0)))];
+    note='Limite: '+fmt(TF.maxD)+' diárias. Saldo: '+fmt(TF.maxD-D)+'.';
+  }else{
+    title='Pessoas e quartos por hotel';head=['Hotel','Pessoas','Quartos','Pessoas / quarto'];
+    rows=S.map(h=>[nmLink(h),fmt(h.pessoas),fmt(h.quartos),dec(h.pessoas/h.quartos)]);
+    foot=['Total',fmt(P),fmt(Q),Q?dec(P/Q):'—'];
+  }
+  const th=a=>a.map((x,i)=>`<th class="p-2 ${i?'text-right':''}">${x}</th>`).join('');
+  const td=a=>a.map((x,i)=>`<td class="p-2 ${i?'text-right':''}">${x}</td>`).join('');
+  const html=`<h2 class="text-lg font-bold mb-3">Prestação de contas do TF · ${title}</h2><div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="bg-slate-800 text-white text-left">${th(head)}</tr></thead><tbody>${rows.map(r=>`<tr class="border-b">${td(r)}</tr>`).join('')}${foot?`<tr class="font-bold bg-amber-50">${td(foot)}</tr>`:''}</tbody></table></div>${note?`<p class="text-xs text-slate-500 mt-3">${note}</p>`:''}<div class="text-right mt-4"><button onclick="closeRooms()" class="px-4 py-1.5 rounded bg-slate-800 text-white text-sm">Fechar</button></div>`;
+  document.getElementById('modalBody').innerHTML=html;
+  const md=document.getElementById('modal');md.classList.remove('hidden');md.classList.add('flex');
+}
 let cur='all';
 function render(){
-  document.getElementById('tabs').innerHTML=[{id:'all',nome:'Resumo Geral'},...H].map(h=>`<button data-id="${h.id}" class="px-3 py-1.5 rounded-full text-sm ${cur===h.id?'bg-slate-800 text-white':'bg-white shadow hover:bg-slate-200'}${h.pendente?' opacity-60':''}">${h.nome}${h.pendente?' ⏳':''}</button>`).join('');
+  document.getElementById('tabs').innerHTML=[{id:'all',nome:'Resumo Geral'},{id:'tf',nome:'Prestação de contas do TF'},...H].map(h=>`<button data-id="${h.id}" class="px-3 py-1.5 rounded-full text-sm ${cur===h.id?'bg-slate-800 text-white':'bg-white shadow hover:bg-slate-200'}${h.pendente?' opacity-60':''}">${h.nome}${h.pendente?' ⏳':''}</button>`).join('');
   document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{cur=b.dataset.id;render()});
   const h=H.find(x=>x.id===cur);
-  document.getElementById('view').innerHTML= cur==='all'?consolidado(): h.pendente?`<div class="bg-white rounded-xl shadow p-8 text-center text-slate-500">Hotel <b>${h.nome}</b> pendente: o PDF ainda não foi lido. Reenvie o arquivo para incluir os números.</div>`:hotelView(h);
+  document.getElementById('view').innerHTML= cur==='all'?consolidado(): cur==='tf'?tfView(): h.pendente?`<div class="bg-white rounded-xl shadow p-8 text-center text-slate-500">Hotel <b>${h.nome}</b> pendente: o PDF ainda não foi lido. Reenvie o arquivo para incluir os números.</div>`:hotelView(h);
 }
 render();
 </script>
