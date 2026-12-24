@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<script src="https://cdn.tailwindcss.com"></script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dashboard Hotéis">
+<meta name="theme-color" content="#1e293b">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body{font-family:Segoe UI,Arial,sans-serif;background:#f1f5f9;color:#0f172a;margin:0}
+  .bar{height:22px;border-radius:6px;transition:width .4s}
+</style>
+</head>
+<body>
+<div class="max-w-6xl mx-auto p-4 md:p-6">
+  <h1 class="text-2xl font-bold">Dashboard por Hotel</h1>
+  <p class="text-sm text-slate-500 mb-4">Pessoas, quartos por tipo e diárias (1 diária = 1 pessoa × 1 noite, check-out − check-in)</p>
+  <div id="tabs" class="flex flex-wrap gap-2 mb-5"></div>
+  <div id="view"></div>
+<div id="modal" class="hidden fixed inset-0 bg-black/50 z-50 items-center justify-center p-4" onclick="if(event.target===this)closeRooms()"><div id="modalBody" class="bg-white rounded-xl shadow-xl w-full max-w-3xl max-h-[85vh] overflow-auto p-5"></div></div>
+  <p class="text-xs text-slate-500 mt-6">Valores: fechamento por hotel informado pelo usuário (Lagune e Windsor Marapendi incluem lançamentos adicionais). Preço médio da diária = valor total ÷ diárias (1 diária = 1 pessoa × 1 noite). Fontes: planilha ROOM LIST – AMERICA BARRA v8 (tabela america_barra, sem linhas-lixo/rodapés) e PDFs VENIT (p. 1–7), Cdesign (p. 1–8), Marriott (p. 1–6), Quality (p. 1–6), E-Suites (p. 1–6), Regency e america_barras (p. 1–9, conferência). Para VENIT, Cdesign, Marriott, Regency, Quality e E-Suites, os quartos foram inferidos da coluna "Tipo de Quarto" extraída do PDF, cujo alinhamento é irregular. Confira esses totais. Windsor Tower (p. 1–9), Windsor Oceânico (p. 1–10), Windsor Marapendi (p. 1–7) e Lagune (EUA e CCO) seguem a mesma lógica: singles pela marcação na linha e duplos/triplos pela lista de tipos do PDF. Diárias de quarto (1 quarto × 1 noite) por tipo: estimativa = nº de quartos do tipo × média de noites por pessoa do hotel (diárias ÷ pessoas). Em Windsor Tower, Oceânico, Marapendi, VENIT, Marriott, E-Suites, C Design e Lagune, os quartos single usam as noites reais dos hóspedes marcados SINGLE (Tower 310, Oceânico 330, Marapendi 36, VENIT 149, Marriott 3, E-Suites 12, C Design 48, Lagune 124 noites) e duplos/triplos usam a média de noites dos demais hóspedes. Em Lagune os duplos são calculados por grupo: EUA (13 duplos × 1 noite) e CCO (52 duplos × 8,5 noites médias). Em América Barra o total usa as 1.374 diárias de quarto da NFS-e nº 16481, rateadas pelos tipos. Não vem das datas de cada quarto: os PDFs trazem os tipos em lista separada, sem vínculo seguro com cada hóspede.</p>
+</div>
+<script>
+const H = [
+ {id:'america',nome:'América Barra',pessoas:344,quartos:175,diarias:2243,valor:763870.00,dpFix:{'Single / Duplo uso individual':211,'Duplo':2018,'Duplo casal':14,'Triplo':0},
+  tipos:{'Single / Duplo uso individual':31,'Duplo':142,'Duplo casal':2,'Triplo':0},
+  nota:'33 pessoas sem nº de quarto na planilha; 311 pessoas alocadas nos 175 quartos (29 duplos de uso individual + 2 singles). O PDF numera quartos até 178 (planilha: 175); confira. NFS-e nº 16481 usada somente para o valor (R$ 763.870,00). Diárias de pessoa por tipo vêm do resumo da planilha: 2.243 no total (Single 27, Duplo uso individual 184, Duplo casal 14, Duplo 2.018, somando as duas linhas "DUPLO" de 1.009 cada). A lista por delegação soma 2.227; diferença de 16 a conferir.',
+  deleg:[['Sem delegação (organização/apoio/ISF/árbitros)',68,576],['Türkiye',71,354],['Kenya',63,452],['Croatia',50,342],['Romania',46,276],['Virgin Islands',23,116],['Peru',16,80],['CCO',3,19],['Brasil',2,10],['I.R. Iran',2,2]]},
+ {id:'cdesign',nome:'C Design',pessoas:246,quartos:96,diarias:1533,valor:483612.95,sglN:48,sglP:7,
+  tipos:{'Single / Duplo uso individual':7,'Duplo':25,'Duplo casal':4,'Triplo':60},
+  nota:'7 singles marcados no PDF (itens 35, 101, 144, 149, 177, 213 e 232), com 48 noites reais (6+6+9+8+7+7+5). Duplos, casais e triplos vêm da lista de tipos do PDF (96 rótulos: 60 triplos, 32 duplos, que incluem os 7 singles, e 4 casais), que pode estar desalinhada. Diárias de quarto dos não-single = quartos × média de noites dos demais hóspedes (6,2). Linhas "0" (vagas vazias) foram ignoradas.',
+  deleg:[['Irã',206,1288],['Slovakia',19,133],['Brasil (árbitros)',19,96],['CCO',2,16]]},
+ {id:'venit',nome:'VENIT',pessoas:266,quartos:150,diarias:1442,valor:434122.50,sglN:149,sglP:26,
+  tipos:{'Single / Duplo uso individual':26,'Duplo':124,'Duplo casal':0,'Triplo':0},
+  nota:'25 quartos marcados SINGLE + 1 "single" inline; 124 duplos inferidos das listas de tipo (alguns podem ser de uso individual).',
+  deleg:null},
+ {id:'regency',nome:'Regency',pessoas:89,quartos:52,diarias:459,valor:215433.75,
+  tipos:{'Single / Duplo uso individual':11,'Duplo':40,'Duplo casal':1,'Triplo':0},
+  nota:'Nenhum quarto Single ou Triplo explícito. 11 quartos "Duplo – uso individual" (contados como individual), 40 duplos e 1 duplo casal. Tipos contados pela coluna do PDF, que pode estar desalinhada. Confira.',
+  deleg:[['India ISSO',53,265],['Thailand',26,130],['Moldova',8,48],['CCO',2,16]]},
+ {id:'marriott',nome:'Marriott',pessoas:188,quartos:101,diarias:1288,valor:415919.35,sglN:3,sglP:2,
+  tipos:{'Single / Duplo uso individual':2,'Duplo':98,'Duplo casal':0,'Triplo':1},
+  nota:'98 duplos e 1 "triplo cama adicional" (lista de tipos do PDF), mais 2 singles marcados na própria linha. Linhas "0" (vagas vazias) foram ignoradas. A coluna de tipos pode estar desalinhada, então confira. Na releitura do PDF contei 189 pessoas com nome (dashboard: 188); confira.',
+  deleg:[['Chinese Taipei',165,1159],['Puerto Rico',17,100],['China',2,10],['CCO',2,16],['Sem delegação (Türkiye, 2 hóspedes)',2,3]]},
+ {id:'quality',nome:'Quality',pessoas:184,quartos:92,diarias:1058,valor:253373.40,
+  tipos:{'Single / Duplo uso individual':0,'Duplo':68,'Duplo casal':0,'Triplo':24},
+  nota:'Nenhum Single explícito. Tipos contados pela lista do PDF, que pode estar desalinhada. As 22 vagas vazias (linhas numeradas sem nome) não entram nas pessoas e indicam quartos com 1 ocupante.',
+  deleg:[['United States',127,681],['Quebec',31,217],['Switzerland',24,144],['CCO',2,16]]},
+ {id:'esuites',nome:'E-Suites',pessoas:197,quartos:99,diarias:1017,valor:239108.00,sglN:12,sglP:2,
+  tipos:{'Single / Duplo uso individual':2,'Duplo':74,'Duplo casal':0,'Triplo':23},
+  nota:'2 singles marcados no PDF (Bulgaria, 7 noites, e "presidente", 5 noites: 12 noites reais). Duplos e triplos contados pela lista do PDF, que pode estar desalinhada. As 16 vagas vazias não entram nas pessoas. 5 hóspedes sem delegação informada, ao topo da lista, constam como "Sem delegação".',
+  deleg:[['Argentina',95,475],['Haiti',27,135],['Russia',22,110],['Kazakhstan',14,70],['Bulgaria',13,91],['Montenegro',13,65],['Ecuador',6,30],['Sem delegação informada',5,25],['CCO',2,16]]},
+ {id:'tower',nome:'Windsor Tower',pessoas:392,quartos:202,diarias:2474,valor:1081788.61,sglN:310,sglP:49,
+  tipos:{'Single / Duplo uso individual':50,'Duplo':101,'Duplo casal':0,'Triplo':51},
+  nota:'50 singles marcados na linha (inclui o item 136, "SINGLE" sem nome). Duplos e triplos vêm da lista de tipos do PDF, que pode estar desalinhada: são 405 camas para 392 pessoas. O item 312 não tem nome nem delegação e foi atribuído ao Chile. Os itens 18 e 340 estão vazios.',
+  deleg:[['India',122,732],['Mexico',144,987],['Chile',85,466],['Cyprus',36,252],['CCO',4,32],['Oman',1,5]]},
+ {id:'oceanico',nome:'Windsor Oceânico',pessoas:412,quartos:207,diarias:2465,valor:1223502.36,sglN:330,sglP:52,semData:2,
+  tipos:{'Single / Duplo uso individual':53,'Duplo':99,'Duplo casal':2,'Triplo':53},
+  nota:'52 singles marcados mais 1 "duplo – uso individual". Duplos, casais e triplos vêm da lista do PDF, que pode estar desalinhada. Enzo Pagani Braz e Gustavo Souza Cabral Goulart não têm datas: entram nas pessoas, mas sem diárias. As linhas 244, 250 e 419 não têm nome e foram ignoradas. 6 atletas de Marrocos estão sem número de item.',
+  deleg:null},
+ {id:'marapendi',nome:'Windsor Marapendi',pessoas:268,quartos:160,diarias:1758,valor:1151025.86,sglN:36,sglP:6,extra:11125.60,
+  tipos:{'Single / Duplo uso individual':6,'Duplo':101,'Duplo casal':0,'Triplo':53},
+  nota:'96 linhas "0" (vagas vazias, em geral o 2º ocupante de um duplo) não entram nas pessoas, então há duplos com 1 ocupante só. 6 singles marcados; duplos e triplos vêm da lista do PDF. A linha 123 não tem nome, mas tem datas, e conta como pessoa.',
+  deleg:null},
+ {id:'lagune',nome:'Lagune (EUA + CCO)',pessoas:136,quartos:83,diarias:932,valor:516045.35,extra:92076.00,dtFix:{'Single / Duplo uso individual':124,'Duplo':455,'Duplo casal':0,'Triplo':0},
+  tipos:{'Single / Duplo uso individual':18,'Duplo':65,'Duplo casal':0,'Triplo':0},
+  nota:'EUA: 30 pessoas com 1 diária cada, em 4 singles e 13 duplos. CCO/ISF/CBDE: 106 pessoas, 14 singles e 52 duplos pela lista do PDF; as 12 linhas "0" foram ignoradas e o item 99 não existe. Com as vagas vazias descontadas, as camas de Lagune fecham com as pessoas.',
+  deleg:[['United States (EUA)',30,30],['Staff ISF / CBDE (CCO)',106,902]]}
+];
+const COR={'Single / Duplo uso individual':'#f59e0b','Duplo':'#2563eb','Duplo casal':'#db2777','Triplo':'#059669'};
+const ok=H.filter(h=>!h.pendente);
+const PESO={'Single / Duplo uso individual':1,'Duplo':2,'Duplo casal':2,'Triplo':3};
+function dTipo(h){const ks=Object.keys(COR);const S='Single / Duplo uso individual';const fx=h.sglN!=null?h.sglN:0;const w=ks.map(k=>k===S&&h.sglN!=null?Math.max(h.tipos[k]-h.sglP,0)*PESO[k]:h.tipos[k]*PESO[k]);const W=w.reduce((a,b)=>a+b,0);const T=h.diarias-fx;const raw=w.map(x=>W?x/W*T:0);const fl=raw.map(Math.floor);const r=T-fl.reduce((a,b)=>a+b,0);raw.map((x,i)=>[x-fl[i],i]).sort((a,b)=>b[0]-a[0]).slice(0,W?r:0).forEach(e=>fl[e[1]]++);const o={};ks.forEach((k,i)=>o[k]=fl[i]);o[S]+=fx;return o}
+function dQuarto(h){const ks=Object.keys(COR);const n=h.diarias/h.pessoas;let raw=ks.map(k=>{if(h.sglN==null)return h.tipos[k]*n;const n2=(h.diarias-h.sglN)/(h.pessoas-h.sglP-(h.semData||0));return k==='Single / Duplo uso individual'?h.sglN+(h.tipos[k]-h.sglP)*n2:h.tipos[k]*n2});const s=raw.reduce((a,b)=>a+b,0);const T=h.dqReal||Math.round(s);if(h.dqReal)raw=raw.map(x=>x/s*T);const fl=raw.map(Math.floor);const r=T-fl.reduce((a,b)=>a+b,0);raw.map((x,i)=>[x-fl[i],i]).sort((a,b)=>b[0]-a[0]).slice(0,r).forEach(e=>fl[e[1]]++);const o={};ks.forEach((k,i)=>o[k]=fl[i]);return o}
+H.forEach(h=>{h.dp=h.dpFix||dTipo(h);h.dt=h.dtFix||dQuarto(h);h.dq=Object.values(h.dt).reduce((a,b)=>a+b,0)});
+const fmt=n=>n.toLocaleString('pt-BR');
+const brl=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const card=(t,v,s='',l='')=>`<div class="bg-white rounded-xl shadow p-4"><div class="text-xs uppercase text-slate-500">${t}</div><div class="text-3xl font-bold mt-1">${v}</div><div class="text-xs text-slate-400">${s}</div>${l?`<div class="mt-1">${l}</div>`:''}</div>`;
+function bars(rows,max,colorFn){return rows.map(r=>`<div class="mb-2"><div class="flex justify-between text-sm"><span>${r[0]}</span><b>${fmt(r[1])}${r[2]!==undefined?' <span class="text-slate-400 font-normal">· '+fmt(r[2])+' '+(r[3]||'diárias')+'</span>':''}</b></div><div class="bg-slate-100 rounded-md"><div class="bar" style="width:${max?Math.max(r[1]/max*100,r[1]?1.5:0):0}%;background:${colorFn(r[0])}"></div></div></div>`).join('')}
+function tipoBars(t,d){const rows=Object.entries(t).map(([k,v])=>d?[k,v,d[k],'diárias de pessoa']:[k,v]);return bars(rows,Math.max(...rows.map(r=>r[1])),k=>COR[k])}
+function hotelView(h){
+  const tipos=Object.entries(h.tipos).filter(e=>e[1]>0);
+  let html=`<div class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4">${card('Pessoas',fmt(h.pessoas),'',lnk3(h.id,'pessoas'))}${card('Quartos',fmt(h.quartos),'',lnk(h.id))}${card('Diárias de pessoa (pessoa×noite)',fmt(h.diarias),'soma de noites por pessoa',lnk3(h.id,'diarias'))}${card('Diárias / pessoa',(h.diarias/h.pessoas).toFixed(1).replace('.',','),'média de estadia (noites)',lnk3(h.id,'media'))}${card('Valor total',brl(h.valor),h.extra?'inclui '+brl(h.extra)+' de adicionais':'fechamento',lnk3(h.id,'valor'))}${card('Preço médio da diária',brl(h.valor/h.diarias),'valor ÷ diárias (por pessoa/dia)',lnk3(h.id,'preco'))}</div>
+  <div class="grid md:grid-cols-2 gap-4"><div class="bg-white rounded-xl shadow p-4"><h2 class="font-semibold mb-3">Quartos por tipo</h2>${tipoBars(h.tipos,h.dp)}<p class="text-xs text-slate-500 mt-3">${h.nota}</p></div>`;
+  if(h.deleg){html+=`<div class="bg-white rounded-xl shadow p-4"><h2 class="font-semibold mb-3">Pessoas por delegação</h2>${bars(h.deleg.map(d=>[d[0],d[1],d[2]]),Math.max(...h.deleg.map(d=>d[1])),()=> '#6366f1')}</div>`}
+  else{html+=`<div class="bg-white rounded-xl shadow p-4"><h2 class="font-semibold mb-3">Distribuição de quartos</h2><div class="flex h-8 rounded overflow-hidden">${tipos.map(([k,v])=>`<div title="${k}: ${v}" style="width:${v/h.quartos*100}%;background:${COR[k]}"></div>`).join('')}</div><div class="mt-3 text-sm space-y-1">${tipos.map(([k,v])=>`<div><span class="inline-block w-3 h-3 rounded mr-2" style="background:${COR[k]}"></span>${k}: <b>${v}</b> (${(v/h.quartos*100).toFixed(0)}%)</div>`).join('')}</div></div>`}
+  return html+'</div>';
+}
+function consolidado(){
+  const P=ok.reduce((a,h)=>a+h.pessoas,0),Q=ok.reduce((a,h)=>a+h.quartos,0),D=ok.reduce((a,h)=>a+h.diarias,0);
+  const tipos={};Object.keys(COR).forEach(k=>tipos[k]=ok.reduce((a,h)=>a+h.tipos[k],0));
+  const V=ok.reduce((a,h)=>a+h.valor,0);
+  const dtot={};Object.keys(COR).forEach(k=>dtot[k]=ok.reduce((a,h)=>a+h.dp[k],0));
+  let html=`<h2 class="text-xl font-bold mb-3">Resumo Geral</h2><div class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4">${card('Pessoas',fmt(P),ok.length+' hotéis lidos',lnk2('pessoas'))}${card('Quartos',fmt(Q),'',lnk('all'))}${card('Diárias de pessoa (pessoa×noite)',fmt(D),'soma de noites por pessoa',lnk2('diarias'))}${card('Diárias / pessoa',(D/P).toFixed(1).replace('.',','),'média de noites',lnk2('media'))}${card('Valor total',brl(V),'soma dos hotéis',lnk2('valor'))}${card('Preço médio da diária',brl(V/D),'valor ÷ diárias (por pessoa/dia)',lnk2('preco'))}</div>
+  <div class="grid md:grid-cols-2 gap-4"><div class="bg-white rounded-xl shadow p-4"><h2 class="font-semibold mb-3">Quartos por tipo (total)</h2>${tipoBars(tipos,dtot)}</div>
+  <div class="bg-white rounded-xl shadow p-4"><h2 class="font-semibold mb-3">Pessoas por hotel</h2>${bars(ok.map(h=>[h.nome,h.pessoas,h.diarias]),Math.max(...ok.map(h=>h.pessoas)),()=>'#0ea5e9')}</div></div>
+  <div class="bg-white rounded-xl shadow p-4 mt-4 overflow-x-auto"><h2 class="font-semibold mb-3">Comparativo</h2><table class="w-full text-sm"><thead><tr class="text-left bg-slate-800 text-white"><th class="p-2">Hotel</th><th class="p-2 text-right">Pessoas</th><th class="p-2 text-right">Quartos</th><th class="p-2 text-right">Single/Indiv.</th><th class="p-2 text-right">Duplo</th><th class="p-2 text-right">Casal</th><th class="p-2 text-right">Triplo</th><th class="p-2 text-right">Diár. pessoa Single</th><th class="p-2 text-right">Diár. pessoa Duplo</th><th class="p-2 text-right">Diár. pessoa Casal</th><th class="p-2 text-right">Diár. pessoa Triplo</th><th class="p-2 text-right">Diár. pessoa Total</th><th class="p-2 text-right">Valor total</th><th class="p-2 text-right">Preço médio diária</th></tr></thead><tbody>
+  ${H.map(h=>h.pendente?`<tr class="border-b text-slate-400"><td class="p-2">${h.nome}</td><td class="p-2 text-right" colspan="7">pendente (PDF não lido)</td></tr>`:`<tr class="border-b"><td class="p-2 font-medium">${h.nome}</td><td class="p-2 text-right">${fmt(h.pessoas)}</td><td class="p-2 text-right">${fmt(h.quartos)}</td><td class="p-2 text-right">${h.tipos['Single / Duplo uso individual']}</td><td class="p-2 text-right">${h.tipos['Duplo']}</td><td class="p-2 text-right">${h.tipos['Duplo casal']}</td><td class="p-2 text-right">${h.tipos['Triplo']}</td><td class="p-2 text-right">${fmt(h.dp['Single / Duplo uso individual'])}</td><td class="p-2 text-right">${fmt(h.dp['Duplo'])}</td><td class="p-2 text-right">${fmt(h.dp['Duplo casal'])}</td><td class="p-2 text-right">${fmt(h.dp['Triplo'])}</td><td class="p-2 text-right font-semibold">${fmt(h.diarias)}</td><td class="p-2 text-right">${brl(h.valor)}</td><td class="p-2 text-right font-semibold">${brl(h.valor/h.diarias)}</td></tr>`).join('')}
+  <tr class="font-bold bg-amber-50"><td class="p-2">Total</td><td class="p-2 text-right">${fmt(P)}</td><td class="p-2 text-right">${fmt(Q)}</td><td class="p-2 text-right">${tipos['Single / Duplo uso individual']}</td><td class="p-2 text-right">${tipos['Duplo']}</td><td class="p-2 text-right">${tipos['Duplo casal']}</td><td class="p-2 text-right">${tipos['Triplo']}</td><td class="p-2 text-right">${fmt(dtot['Single / Duplo uso individual'])}</td><td class="p-2 text-right">${fmt(dtot['Duplo'])}</td><td class="p-2 text-right">${fmt(dtot['Duplo casal'])}</td><td class="p-2 text-right">${fmt(dtot['Triplo'])}</td><td class="p-2 text-right">${fmt(D)}</td><td class="p-2 text-right">${brl(V)}</td><td class="p-2 text-right">${brl(V/D)}</td></tr></tbody></table></div>
+  <div class="bg-white rounded-xl shadow p-4 mt-4 overflow-x-auto"><h2 class="font-semibold mb-3">Diárias de pessoa por tipo de quarto (fecha com ${fmt(D)})</h2><table class="w-full text-sm"><thead><tr class="text-left bg-slate-800 text-white"><th class="p-2">Hotel</th>${Object.keys(COR).map(k=>`<th class="p-2 text-right">${k}</th>`).join('')}<th class="p-2 text-right">Total</th></tr></thead><tbody>${ok.map(h=>`<tr class="border-b"><td class="p-2 font-medium">${h.nome}</td>${Object.keys(COR).map(k=>`<td class="p-2 text-right">${fmt(h.dp[k])}</td>`).join('')}<td class="p-2 text-right font-semibold">${fmt(h.diarias)}</td></tr>`).join('')}<tr class="font-bold bg-amber-50"><td class="p-2">Total</td>${Object.keys(COR).map(k=>`<td class="p-2 text-right">${fmt(ok.reduce((a,h)=>a+h.dp[k],0))}</td>`).join('')}<td class="p-2 text-right">${fmt(D)}</td></tr></tbody></table></div>`;
+  return html;
+}
+const lnk=id=>`<a href="#" onclick="openRooms('${id}');return false" class="text-xs text-blue-600 underline hover:text-blue-800">Ver composição por tipo ▸</a>`;
+function openRooms(id){
+  const keys=Object.keys(COR);let html='';
+  if(id==='all'){
+    const tot={};keys.forEach(k=>tot[k]=ok.reduce((a,h)=>a+h.tipos[k],0));
+    const Q=ok.reduce((a,h)=>a+h.quartos,0);
+    html=`<h2 class="text-lg font-bold mb-3">Composição dos quartos · Todos os hotéis</h2><table class="w-full text-sm"><thead><tr class="bg-slate-800 text-white text-left"><th class="p-2">Hotel</th>${keys.map(k=>`<th class="p-2 text-right">${k}</th>`).join('')}<th class="p-2 text-right">Total</th></tr></thead><tbody>${ok.map(h=>`<tr class="border-b"><td class="p-2 font-medium">${h.nome}</td>${keys.map(k=>`<td class="p-2 text-right">${h.tipos[k]}</td>`).join('')}<td class="p-2 text-right font-semibold">${h.quartos}</td></tr>`).join('')}<tr class="font-bold bg-amber-50"><td class="p-2">Total</td>${keys.map(k=>`<td class="p-2 text-right">${tot[k]}</td>`).join('')}<td class="p-2 text-right">${Q}</td></tr><tr class="text-slate-500"><td class="p-2">% do total</td>${keys.map(k=>`<td class="p-2 text-right">${(tot[k]/Q*100).toFixed(1).replace('.',',')}%</td>`).join('')}<td class="p-2 text-right">100%</td></tr></tbody></table><h3 class="font-semibold mt-5 mb-2">Diárias de pessoa por tipo de quarto</h3><table class="w-full text-sm"><thead><tr class="bg-slate-800 text-white text-left"><th class="p-2">Hotel</th>${keys.map(k=>`<th class="p-2 text-right">${k}</th>`).join('')}<th class="p-2 text-right">Total</th></tr></thead><tbody>${ok.map(h=>`<tr class="border-b"><td class="p-2 font-medium">${h.nome}</td>${keys.map(k=>`<td class="p-2 text-right">${fmt(h.dp[k])}</td>`).join('')}<td class="p-2 text-right font-semibold">${fmt(h.diarias)}</td></tr>`).join('')}<tr class="font-bold bg-amber-50"><td class="p-2">Total</td>${keys.map(k=>`<td class="p-2 text-right">${fmt(ok.reduce((a,h)=>a+h.dp[k],0))}</td>`).join('')}<td class="p-2 text-right">${fmt(ok.reduce((a,h)=>a+h.diarias,0))}</td></tr></tbody></table>`;
+  }else{
+    const h=H.find(x=>x.id===id);const soma=keys.reduce((a,k)=>a+h.tipos[k],0);
+    html=`<h2 class="text-lg font-bold mb-3">Composição dos quartos · ${h.nome}</h2><table class="w-full text-sm"><thead><tr class="bg-slate-800 text-white text-left"><th class="p-2">Tipo de quarto</th><th class="p-2 text-right">Quartos</th><th class="p-2 text-right">%</th><th class="p-2 text-right">Diárias de pessoa</th><th class="p-2 w-1/3"></th></tr></thead><tbody>${keys.map(k=>{const v=h.tipos[k],p=h.quartos?v/h.quartos*100:0;return `<tr class="border-b ${v?'':'text-slate-400'}"><td class="p-2"><span class="inline-block w-3 h-3 rounded mr-2" style="background:${COR[k]}"></span>${k}</td><td class="p-2 text-right font-semibold">${v}</td><td class="p-2 text-right">${p.toFixed(1).replace('.',',')}%</td><td class="p-2 text-right">${fmt(h.dp[k])}</td><td class="p-2"><div class="bg-slate-100 rounded"><div style="height:10px;border-radius:4px;width:${p}%;background:${COR[k]}"></div></div></td></tr>`}).join('')}<tr class="font-bold bg-amber-50"><td class="p-2">Total</td><td class="p-2 text-right">${soma}</td><td class="p-2 text-right">100%</td><td class="p-2 text-right">${fmt(h.diarias)}</td><td></td></tr></tbody></table>${soma!==h.quartos?`<p class="text-xs text-red-600 mt-2">Atenção: soma por tipo (${soma}) difere do total de quartos (${h.quartos}).</p>`:''}<p class="text-xs text-slate-500 mt-3">${h.nota}</p>`;
+  }
+  html+=`<div class="text-right mt-4"><button onclick="closeRooms()" class="px-4 py-1.5 rounded bg-slate-800 text-white text-sm">Fechar</button></div>`;
+  document.getElementById('modalBody').innerHTML=html;
+  const m=document.getElementById('modal');m.classList.remove('hidden');m.classList.add('flex');
+}
+function closeRooms(){const m=document.getElementById('modal');m.classList.add('hidden');m.classList.remove('flex')}
+const lnk2=m=>`<a href="#" onclick="openMetric('${m}');return false" class="text-xs text-blue-600 underline hover:text-blue-800">Ver composição ▸</a>`;
+function openMetric(m){
+  const keys=Object.keys(COR);
+  const P=ok.reduce((a,h)=>a+h.pessoas,0),D=ok.reduce((a,h)=>a+h.diarias,0),V=ok.reduce((a,h)=>a+h.valor,0);
+  const pct=(a,b)=>(b?a/b*100:0).toFixed(1).replace('.',',')+'%';
+  const dec=n=>n.toFixed(1).replace('.',',');
+  const nm=h=>`<a href="#" onclick="closeRooms();cur='${h.id}';render();return false" class="text-blue-600 underline">${h.nome}</a>`;
+  let title,head,rows,foot,note='';
+  if(m==='pessoas'){
+    title='Pessoas por hotel';head=['Hotel','Pessoas','% do total','Quartos','Pessoas / quarto'];
+    rows=ok.map(h=>[nm(h),fmt(h.pessoas),pct(h.pessoas,P),fmt(h.quartos),dec(h.pessoas/h.quartos)]);
+    const Q=ok.reduce((a,h)=>a+h.quartos,0);foot=['Total',fmt(P),'100%',fmt(Q),dec(P/Q)];
+  }else if(m==='diarias'){
+    title='Diárias de pessoa por hotel e tipo de quarto';head=['Hotel','Pessoas',...keys,'Total','% do total'];
+    rows=ok.map(h=>[nm(h),fmt(h.pessoas),...keys.map(k=>fmt(h.dp[k])),fmt(h.diarias),pct(h.diarias,D)]);
+    foot=['Total',fmt(P),...keys.map(k=>fmt(ok.reduce((a,h)=>a+h.dp[k],0))),fmt(D),'100%'];
+  }else if(m==='media'){
+    title='Média de noites por pessoa';head=['Hotel','Diárias de pessoa','Pessoas','Média de noites'];
+    rows=ok.map(h=>[nm(h),fmt(h.diarias),fmt(h.pessoas),dec(h.diarias/h.pessoas)]);
+    foot=['Total',fmt(D),fmt(P),dec(D/P)];note='Média = diárias de pessoa ÷ pessoas.';
+  }else if(m==='valor'){
+    title='Valor total por hotel';head=['Hotel','Valor total','% do total','Adicionais incluídos'];
+    rows=ok.map(h=>[nm(h),brl(h.valor),pct(h.valor,V),h.extra?brl(h.extra):'—']);
+    foot=['Total',brl(V),'100%',brl(ok.reduce((a,h)=>a+(h.extra||0),0))];note='Valores de fechamento por hotel informados pelo usuário.';
+  }else{
+    title='Preço médio da diária por hotel';head=['Hotel','Valor total','Diárias de pessoa','Preço médio'];
+    rows=ok.map(h=>[nm(h),brl(h.valor),fmt(h.diarias),brl(h.valor/h.diarias)]);
+    foot=['Total',brl(V),fmt(D),brl(V/D)];note='Preço médio = valor total ÷ diárias de pessoa (1 pessoa × 1 noite).';
+  }
+  const th=a=>a.map((x,i)=>`<th class="p-2 ${i?'text-right':''}">${x}</th>`).join('');
+  const td=a=>a.map((x,i)=>`<td class="p-2 ${i?'text-right':''}">${x}</td>`).join('');
+  const html=`<h2 class="text-lg font-bold mb-3">Resumo Geral · ${title}</h2><div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="bg-slate-800 text-white text-left">${th(head)}</tr></thead><tbody>${rows.map(r=>`<tr class="border-b">${td(r)}</tr>`).join('')}<tr class="font-bold bg-amber-50">${td(foot)}</tr></tbody></table></div>${note?`<p class="text-xs text-slate-500 mt-3">${note}</p>`:''}<p class="text-xs text-slate-400 mt-1">Clique no nome do hotel para abrir a aba dele.</p><div class="text-right mt-4"><button onclick="closeRooms()" class="px-4 py-1.5 rounded bg-slate-800 text-white text-sm">Fechar</button></div>`;
+  document.getElementById('modalBody').innerHTML=html;
+  const md=document.getElementById('modal');md.classList.remove('hidden');md.classList.add('flex');
+}
+const lnk3=(id,m)=>`<a href="#" onclick="openHM('${id}','${m}');return false" class="text-xs text-blue-600 underline hover:text-blue-800">Ver composição ▸</a>`;
+function openHM(id,m){
+  const h=H.find(x=>x.id===id);const keys=Object.keys(COR);const dl=h.deleg;
+  const pct=(a,b)=>(b?a/b*100:0).toFixed(1).replace('.',',')+'%';
+  const dec=n=>n.toFixed(1).replace('.',',');
+  const V=ok.reduce((a,x)=>a+x.valor,0),D=ok.reduce((a,x)=>a+x.diarias,0);
+  const tipoRows=()=>keys.filter(k=>h.tipos[k]||h.dp[k]).map(k=>[k,fmt(h.tipos[k]),pct(h.tipos[k],h.quartos),fmt(h.dp[k]),pct(h.dp[k],h.diarias)]);
+  let title,head,rows,foot,note='';
+  if(m==='pessoas'){
+    if(dl){
+      const sp=dl.reduce((a,d)=>a+d[1],0),sd=dl.reduce((a,d)=>a+d[2],0);
+      title='Pessoas por delegação';head=['Delegação','Pessoas','% do hotel','Diárias de pessoa'];
+      rows=dl.map(d=>[d[0],fmt(d[1]),pct(d[1],h.pessoas),fmt(d[2])]);
+      foot=['Total',fmt(sp),pct(sp,h.pessoas),fmt(sd)];
+      if(sp!==h.pessoas||sd!==h.diarias)note=`Total do hotel: ${fmt(h.pessoas)} pessoas e ${fmt(h.diarias)} diárias. Diferença a conferir.`;
+    }else{
+      title='Pessoas · quartos por tipo';head=['Tipo de quarto','Quartos','% dos quartos','Diárias de pessoa','% das diárias'];
+      rows=tipoRows();foot=['Total',fmt(h.quartos),'100%',fmt(h.diarias),'100%'];
+      note=`Este hotel não tem lista por delegação no dashboard. Total: ${fmt(h.pessoas)} pessoas em ${fmt(h.quartos)} quartos (${dec(h.pessoas/h.quartos)} pessoas/quarto).`;
+    }
+  }else if(m==='diarias'){
+    title='Diárias de pessoa por tipo de quarto';head=['Tipo de quarto','Quartos','% dos quartos','Diárias de pessoa','% das diárias'];
+    rows=tipoRows();foot=['Total',fmt(h.quartos),'100%',fmt(h.diarias),'100%'];
+    note='1 diária = 1 pessoa × 1 noite.';
+  }else if(m==='media'){
+    if(dl){
+      title='Média de noites por delegação';head=['Delegação','Diárias de pessoa','Pessoas','Média de noites'];
+      rows=dl.map(d=>[d[0],fmt(d[2]),fmt(d[1]),dec(d[2]/d[1])]);
+      foot=['Hotel',fmt(h.diarias),fmt(h.pessoas),dec(h.diarias/h.pessoas)];
+    }else{
+      title='Média de noites por pessoa';head=['Diárias de pessoa','Pessoas','Média de noites'];
+      rows=[[fmt(h.diarias),fmt(h.pessoas),dec(h.diarias/h.pessoas)]];foot=null;
+    }
+    note='Média = diárias de pessoa ÷ pessoas.';
+  }else if(m==='valor'){
+    title='Composição do valor total';head=['Item','Valor','% do total'];
+    rows=[['Valor base',brl(h.valor-(h.extra||0)),pct(h.valor-(h.extra||0),h.valor)],['Lançamentos adicionais',h.extra?brl(h.extra):'—',pct(h.extra||0,h.valor)]];
+    foot=['Total',brl(h.valor),'100%'];
+    note=`Participação do hotel no valor geral: ${pct(h.valor,V)}. Fechamento informado pelo usuário.`;
+  }else{
+    title='Preço médio da diária';head=['Item','Valor'];
+    rows=[['Valor total',brl(h.valor)],['Diárias de pessoa',fmt(h.diarias)],['Preço médio do hotel',brl(h.valor/h.diarias)],['Preço médio geral (todos os hotéis)',brl(V/D)],['Diferença para a média geral',brl(h.valor/h.diarias-V/D)]];
+    foot=null;note='Preço médio = valor total ÷ diárias de pessoa.';
+  }
+  const th=a=>a.map((x,i)=>`<th class="p-2 ${i?'text-right':''}">${x}</th>`).join('');
+  const td=a=>a.map((x,i)=>`<td class="p-2 ${i?'text-right':''}">${x}</td>`).join('');
+  const html=`<h2 class="text-lg font-bold mb-3">${h.nome} · ${title}</h2><div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="bg-slate-800 text-white text-left">${th(head)}</tr></thead><tbody>${rows.map(r=>`<tr class="border-b">${td(r)}</tr>`).join('')}${foot?`<tr class="font-bold bg-amber-50">${td(foot)}</tr>`:''}</tbody></table></div>${note?`<p class="text-xs text-slate-500 mt-3">${note}</p>`:''}<div class="text-right mt-4"><button onclick="closeRooms()" class="px-4 py-1.5 rounded bg-slate-800 text-white text-sm">Fechar</button></div>`;
+  document.getElementById('modalBody').innerHTML=html;
+  const md=document.getElementById('modal');md.classList.remove('hidden');md.classList.add('flex');
+}
+let cur='all';
+function render(){
+  document.getElementById('tabs').innerHTML=[{id:'all',nome:'Resumo Geral'},...H].map(h=>`<button data-id="${h.id}" class="px-3 py-1.5 rounded-full text-sm ${cur===h.id?'bg-slate-800 text-white':'bg-white shadow hover:bg-slate-200'}${h.pendente?' opacity-60':''}">${h.nome}${h.pendente?' ⏳':''}</button>`).join('');
+  document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{cur=b.dataset.id;render()});
+  const h=H.find(x=>x.id===cur);
+  document.getElementById('view').innerHTML= cur==='all'?consolidado(): h.pendente?`<div class="bg-white rounded-xl shadow p-8 text-center text-slate-500">Hotel <b>${h.nome}</b> pendente: o PDF ainda não foi lido. Reenvie o arquivo para incluir os números.</div>`:hotelView(h);
+}
+render();
+</script>
+</body>
+</html>
